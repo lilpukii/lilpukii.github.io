@@ -34,6 +34,10 @@
 *, *::before, *::after { box-sizing: border-box; }
 
 html, body { height: 100%; }
+/* Yana taşan efektler (söz ışığı, girişteki büyütülmüş site) mobilde sayfayı
+   genişletip her şeyi küçültmesin: yatay taşma kesilir. "clip" kaydırma
+   kabı oluşturmaz, sayfa yine pencereyle kayar. */
+html { overflow-x: clip; }
 
 body {
   margin: 0;
@@ -47,7 +51,7 @@ body {
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-  overflow-x: hidden;
+  overflow-x: clip;
 }
 
 /* Sayfa kaydırma çubuğu: ince, şeffaf ray; cam gibi parlayan lila tutamaç.
@@ -601,6 +605,9 @@ button { font: inherit; color: inherit; }
 :root { --np-p: 0; }
 html { scroll-snap-type: y proximity; }
 .screen, .np { scroll-snap-align: start; }
+/* İlk ekran sitenin kenar boşluğunun altında başlar: yaslanınca o boşluk
+   kesilmesin (yoksa üst bar ekranın en tepesine yapışır) */
+.screen { scroll-margin-top: var(--edge); }
 
 .np {
   padding-top: var(--edge);
@@ -1386,6 +1393,15 @@ html { scroll-snap-type: y proximity; }
   .fs-esc { display: none; }
   .fs-controls { gap: 8px; }
   .player-bar .skip-btn { width: 28px; }
+}
+
+/* Küçük telefonlar (≤ 400px): çalardaki her şey tek satıra sığsın diye süre
+   yazısı gizlenir (ilerlemeyi dalga zaten gösteriyor) */
+@media (max-width: 400px) {
+  .player-bar .time { display: none; }
+  .wave { min-width: 40px; }
+  .player-bar #fsBtn { width: 34px; }
+  .who-city { letter-spacing: .08em; }
 }
 
 /* ---------- Hareket azaltma tercihi ---------- */
