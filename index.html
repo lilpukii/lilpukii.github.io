@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#07070a">
+  <meta name="description" content="Kişisel bio-link sayfası">
+  <title>lilpuki</title>
+  <link rel="icon" id="favicon" href="assets/sitekapak.jpg">
+
+  <!-- Tek harici kaynak: Google Fonts (Unbounded + Inter) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anybody:wdth,wght@50..150,300..900&family=Inter:wght@400;500;600&family=Unbounded:wght@500;700;800&display=swap">
+
+  <link rel="stylesheet" href="style.css">
+  <!-- JS kapalıysa giriş ekranı siteyi kilitlemesin -->
+  <noscript><style>.intro{display:none}.is-intro .site{opacity:1;transform:none;filter:none}</style></noscript>
+</head>
+<body class="is-intro">
+  <!-- Arka plan: yıldızlı canvas + imleç ışığı -->
+  <canvas id="stars" class="stars" aria-hidden="true"></canvas>
+  <div class="cursor-glow" id="cursorGlow" aria-hidden="true"></div>
+
+  <!-- ===== Ana site (girişten önce inert: odaklanılamaz) ===== -->
+  <div class="site" id="site" inert>
+    <!-- İlk ekran: tam bir ekran yüksekliği (aşağısı "şimdi çalıyor") -->
+    <div class="screen">
+    <header class="topbar">
+      <div class="who">
+        <!-- Profil resmi; kenarında ziyaretçinin yerel saatine göre dönen
+             güneş/ay (24 saatte bir tur) -->
+        <div class="sky" id="sky" aria-hidden="true">
+          <img class="sky-img" src="assets/sitekapak.jpg" alt="" width="44" height="44" decoding="async">
+          <span class="sky-orbit" id="skyOrbit"><span class="sky-body"></span></span>
+        </div>
+        <div class="who-text">
+          <span class="who-city" id="city"></span>
+          <time class="who-clock" id="clock"></time>
+        </div>
+      </div>
+
+      <!-- Discord profil kartı (Lanyard ile canlı; discordId boşsa gizli) -->
+      <section class="dc" id="discord" aria-label="Discord profili" hidden>
+        <img class="dc-plate" id="dcPlate" alt="" hidden>
+        <div class="dc-head">
+          <div class="dc-ava">
+            <img class="dc-ava-img" id="dcAvatar" alt="" width="52" height="52" decoding="async">
+            <img class="dc-deco" id="dcDeco" alt="" hidden>
+            <span class="dc-status" id="dcStatus" data-status="offline"></span>
+          </div>
+          <div class="dc-who">
+            <div class="dc-name-row">
+              <span class="dc-name" id="dcName"></span>
+              <span class="dc-tag" id="dcTag" hidden><img id="dcTagBadge" alt="" width="12" height="12"><span id="dcTagText"></span></span>
+            </div>
+            <span class="dc-user" id="dcUser"></span>
+            <span class="dc-custom" id="dcCustom" hidden><img class="dc-emoji" id="dcEmoji" alt="" hidden><span id="dcEmojiChar"></span><span class="dc-custom-text" id="dcCustomText"></span></span>
+          </div>
+        </div>
+        <div class="dc-act" id="dcAct" hidden>
+          <div class="dc-act-art">
+            <img class="dc-act-img" id="dcActImg" alt="" hidden>
+            <img class="dc-act-small" id="dcActSmall" alt="" hidden>
+          </div>
+          <div class="dc-act-text">
+            <span class="dc-act-kind" id="dcActKind"></span>
+            <span class="dc-act-name" id="dcActName"></span>
+            <span class="dc-act-line" id="dcActDetails"></span>
+            <span class="dc-act-line" id="dcActState"></span>
+            <div class="dc-bar" id="dcBar" hidden><span class="dc-bar-fill" id="dcBarFill"></span></div>
+            <span class="dc-act-time" id="dcActTime"></span>
+          </div>
+        </div>
+      </section>
+    </header>
+
+    <main class="hero" id="main" tabindex="-1">
+      <div class="name-wrap">
+        <h1 class="name" id="name"></h1>
+        <!-- İmleç değince sıvı mercek etkisi (WebGL); desteklenmezse düz yazı kalır -->
+        <canvas class="liquid" id="liquid" aria-hidden="true" hidden></canvas>
+      </div>
+      <p class="bio" id="bio">
+        <span class="bio-text" id="bioText" aria-hidden="true"></span><span class="caret" aria-hidden="true"></span>
+        <span class="sr-only" id="bioFull"></span>
+      </p>
+      <nav class="links" id="links" aria-label="Bağlantılar"></nav>
+    </main>
+    </div>
+
+    <!-- ===== Şimdi çalıyor (aşağı kaydırınca): Spotify tarzı kapak + sözler =====
+         Alttaki çalar ve söz şeridi kaydırdıkça aşağı inip bu bölüme dönüşür. -->
+    <section class="np" id="np" aria-label="Şimdi çalıyor">
+      <div class="np-card" id="npCard">
+        <div class="np-bg" id="npBg" aria-hidden="true"></div>
+        <div class="np-side">
+          <div class="np-cover" id="npCoverWrap">
+            <img id="npCover" alt="" width="320" height="320" decoding="async">
+          </div>
+          <div class="np-meta np-in" style="--k:1">
+            <span class="np-kicker">şimdi çalıyor</span>
+            <span class="np-title" id="npTitle"></span>
+            <span class="np-artist" id="npArtist"></span>
+          </div>
+          <div class="np-seek np-in" style="--k:2">
+            <div class="np-bar" id="npBar" role="slider" tabindex="0" aria-label="Şarkı konumu"
+                 aria-valuemin="0" aria-valuemax="0" aria-valuenow="0">
+              <span class="np-bar-fill" id="npBarFill"></span>
+            </div>
+            <div class="np-times" aria-hidden="true"><span id="npCur">0:00</span><span id="npDur">0:00</span></div>
+          </div>
+          <div class="np-controls np-in" style="--k:3">
+            <button class="icon-btn skip-btn" id="npPrev" type="button" aria-label="Önceki şarkı" hidden>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 6v12"/><path d="M18 6.6v10.8a.6.6 0 0 1-.95.5L9.6 12.5a.6.6 0 0 1 0-1l7.45-5.4a.6.6 0 0 1 .95.5z" fill="currentColor" stroke="none"/></svg>
+            </button>
+            <button class="icon-btn play-btn" id="npPlay" type="button" aria-label="Oynat">
+              <svg class="i-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.6v12.8a.6.6 0 0 0 .9.5l10.4-6.4a.6.6 0 0 0 0-1L8.9 5.1a.6.6 0 0 0-.9.5z" fill="currentColor"/></svg>
+              <svg class="i-pause" viewBox="0 0 24 24" aria-hidden="true"><rect x="6.5" y="5" width="4" height="14" rx="1.2" fill="currentColor"/><rect x="13.5" y="5" width="4" height="14" rx="1.2" fill="currentColor"/></svg>
+            </button>
+            <button class="icon-btn skip-btn" id="npNext" type="button" aria-label="Sonraki şarkı" hidden>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17.5 6v12"/><path d="M6 6.6v10.8a.6.6 0 0 0 .95.5l7.45-5.4a.6.6 0 0 0 0-1L6.95 6.1A.6.6 0 0 0 6 6.6z" fill="currentColor" stroke="none"/></svg>
+            </button>
+          </div>
+        </div>
+        <!-- Tüm sözler: geçenler soluk, şu anki parlak; tıklanan satıra sarar -->
+        <div class="np-lyrics" id="npLyrics" aria-label="Sözler"></div>
+      </div>
+    </section>
+
+    <!-- ===== Biyografi (daha da aşağıda) =====
+         Başlıkta isim noktalardan oluşur; bölüm görünce noktalar toplanır. -->
+    <section class="about" id="about" aria-labelledby="aboutTitle">
+      <h2 class="about-title" id="aboutTitle">
+        <span class="sr-only" id="aboutName"></span>
+        <canvas class="about-dots" id="aboutDots" aria-hidden="true"></canvas>
+      </h2>
+      <!-- İsim toplanınca yukarı kayar, altında kod görünümlü mesaj balonu açılır -->
+      <div class="about-bubble" id="aboutBubble">
+        <div class="ab-head" aria-hidden="true"><i></i><i></i><i></i><span class="ab-file" id="aboutFile"></span></div>
+        <pre class="ab-code"><span class="ab-ln" aria-hidden="true">1</span><code id="aboutCode"></code></pre>
+        <p class="sr-only" id="aboutText"></p>
+      </div>
+    </section>
+
+    <!-- ===== Müzik çalar ===== -->
+    <section class="player" id="player" aria-label="Müzik çalar">
+      <div class="mini-lyric" id="miniLyric" aria-hidden="true">
+        <span class="lr-light" aria-hidden="true"></span>
+      </div>
+
+      <div class="player-bar">
+        <div class="player-cover" id="coverWrap">
+          <img id="cover" alt="" width="40" height="40" decoding="async">
+        </div>
+
+        <div class="player-meta">
+          <span class="player-title" id="trackTitle"></span>
+          <span class="player-artist" id="trackArtist"></span>
+        </div>
+
+        <button class="icon-btn skip-btn" id="prevBtn" type="button" aria-label="Önceki şarkı" hidden>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 6v12"/><path d="M18 6.6v10.8a.6.6 0 0 1-.95.5L9.6 12.5a.6.6 0 0 1 0-1l7.45-5.4a.6.6 0 0 1 .95.5z" fill="currentColor" stroke="none"/></svg>
+        </button>
+
+        <button class="icon-btn play-btn" id="playBtn" type="button" aria-label="Oynat">
+          <svg class="i-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.6v12.8a.6.6 0 0 0 .9.5l10.4-6.4a.6.6 0 0 0 0-1L8.9 5.1a.6.6 0 0 0-.9.5z" fill="currentColor"/></svg>
+          <svg class="i-pause" viewBox="0 0 24 24" aria-hidden="true"><rect x="6.5" y="5" width="4" height="14" rx="1.2" fill="currentColor"/><rect x="13.5" y="5" width="4" height="14" rx="1.2" fill="currentColor"/></svg>
+        </button>
+
+        <button class="icon-btn skip-btn" id="nextBtn" type="button" aria-label="Sonraki şarkı" hidden>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17.5 6v12"/><path d="M6 6.6v10.8a.6.6 0 0 0 .95.5l7.45-5.4a.6.6 0 0 0 0-1L6.95 6.1A.6.6 0 0 0 6 6.6z" fill="currentColor" stroke="none"/></svg>
+        </button>
+
+        <div class="wave" id="wave" role="slider" tabindex="0"
+             aria-label="Şarkı konumu" aria-valuemin="0" aria-valuemax="0" aria-valuenow="0" aria-valuetext="0:00">
+          <canvas id="waveCanvas"></canvas>
+        </div>
+
+        <span class="time" id="time" aria-hidden="true">0:00 / 0:00</span>
+
+        <div class="volume">
+          <button class="icon-btn" id="muteBtn" type="button" aria-label="Sesi kapat">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path class="vol-body" d="M4 9.5h3.5L12 6v12l-4.5-3.5H4z"/><path class="vol-waves" d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/><path class="vol-x" d="m16 9.5 5 5m0-5-5 5"/></svg>
+          </button>
+          <input class="vol-range" id="volume" type="range" min="0" max="1" step="0.01" value="0.6" aria-label="Ses düzeyi">
+        </div>
+
+        <button class="icon-btn" id="fsBtn" type="button" aria-label="Sözleri tam ekran aç" aria-haspopup="dialog">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M10 20H4v-6M20 4l-6.5 6.5M4 20l6.5-6.5"/></svg>
+        </button>
+      </div>
+    </section>
+  </div>
+
+  <!-- Kaydırırken alttaki küçük kapaktan büyük kapağa uçan kopya -->
+  <img class="np-fly" id="npFly" alt="" aria-hidden="true" hidden>
+
+  <!-- İsim efekti: girişte isim noktalardan oluşur, sonra patlayıp gerçek yazıya döner -->
+  <canvas class="name-fx" id="nameFx" aria-hidden="true" hidden></canvas>
+
+  <!-- Bildirim (ör. "kopyalandı") -->
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <!-- ===== Tam ekran söz modu ===== -->
+  <div class="fs" id="fs" role="dialog" aria-modal="true" aria-label="Tam ekran sözler" hidden>
+    <div class="fs-bg" id="fsBg" aria-hidden="true"></div>
+    <canvas class="fs-canvas" id="fsCanvas" aria-hidden="true"></canvas>
+    <p class="sr-only" id="fsLine" aria-live="polite"></p>
+
+    <div class="fs-top">
+      <div class="fs-track">
+        <img class="fs-cover" id="fsCover" alt="" width="44" height="44" hidden>
+        <div class="fs-meta">
+          <span class="fs-title" id="fsTitle"></span>
+          <span class="fs-artist" id="fsArtist"></span>
+        </div>
+      </div>
+      <button class="icon-btn fs-close" id="fsClose" type="button" aria-label="Tam ekranı kapat">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+      </button>
+    </div>
+
+    <div class="fs-bottom">
+      <!-- Söz şeridi tam ekran açıkken çalardan buraya taşınır -->
+      <div class="fs-sub" id="fsSub"></div>
+      <div class="fs-controls">
+      <button class="icon-btn skip-btn" id="fsPrev" type="button" aria-label="Önceki şarkı" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 6v12"/><path d="M18 6.6v10.8a.6.6 0 0 1-.95.5L9.6 12.5a.6.6 0 0 1 0-1l7.45-5.4a.6.6 0 0 1 .95.5z" fill="currentColor" stroke="none"/></svg>
+      </button>
+      <button class="icon-btn play-btn" id="fsPlay" type="button" aria-label="Oynat">
+        <svg class="i-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.6v12.8a.6.6 0 0 0 .9.5l10.4-6.4a.6.6 0 0 0 0-1L8.9 5.1a.6.6 0 0 0-.9.5z" fill="currentColor"/></svg>
+        <svg class="i-pause" viewBox="0 0 24 24" aria-hidden="true"><rect x="6.5" y="5" width="4" height="14" rx="1.2" fill="currentColor"/><rect x="13.5" y="5" width="4" height="14" rx="1.2" fill="currentColor"/></svg>
+      </button>
+      <button class="icon-btn skip-btn" id="fsNext" type="button" aria-label="Sonraki şarkı" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17.5 6v12"/><path d="M6 6.6v10.8a.6.6 0 0 0 .95.5l7.45-5.4a.6.6 0 0 0 0-1L6.95 6.1A.6.6 0 0 0 6 6.6z" fill="currentColor" stroke="none"/></svg>
+      </button>
+      <span class="fs-time" id="fsCur" aria-hidden="true">0:00</span>
+      <!-- İlerleme: her söz satırının başladığı yerde küçük bir çizgi; tıklayınca sarar -->
+      <div class="fs-seek" id="fsSeek" aria-hidden="true">
+        <span class="fs-seek-line"><span class="fs-seek-fill" id="fsSeekFill"></span></span>
+        <span class="fs-ticks" id="fsTicks"></span>
+      </div>
+      <span class="fs-time" id="fsDur" aria-hidden="true">0:00</span>
+      <kbd class="fs-esc" aria-hidden="true" title="Space: oynat/duraklat · Esc: kapat">esc</kbd>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== Giriş ekranı: uzay + imleçten kaçan yıldızlar + basılı tutunca kara delik ===== -->
+  <div class="intro" id="intro">
+    <canvas class="intro-canvas" id="introCanvas" aria-hidden="true"></canvas>
+    <div class="intro-ui">
+      <button class="intro-hold" id="hold" type="button"
+              aria-label="Siteye girmek için ekranın herhangi bir yerine basılı tut (Boşluk veya Enter tuşunu da basılı tutabilirsin)">
+        <span class="intro-label" id="holdLabel" aria-hidden="true">basılı tut</span>
+        <span class="intro-bar" aria-hidden="true"><span class="intro-bar-fill"></span></span>
+      </button>
+    </div>
+  </div>
+
+  <audio id="audio" preload="metadata"></audio>
+
+  <script src="config.js"></script>
+  <script src="script.js"></script>
+  <script src="cursor.js"></script>
+</body>
+</html>
