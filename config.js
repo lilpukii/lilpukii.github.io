@@ -38,7 +38,7 @@ window.SITE_CONFIG = {
   // icon seçenekleri: link, mail, instagram, github, discord, spotify,
   //                   youtube, x, tiktok, steam, web
   links: [
-    { label: "Discord", icon: "discord", copy: "zpookiie", text: "zpookiie" },
+    { label: "Discord", icon: "discord", copy: "lil.puki", text: "lil.puki" },
     { label: "Spotify", icon: "spotify", url: "https://open.spotify.com/user/31ox7hf5htv6gzlxzmzxevko744e?si=1a977eab67d4482e", text: "spotify" },
     { label: "Steam",   icon: "steam",   url: "https://steamcommunity.com/id/zPookiie/", text: "steam" },
   ],
