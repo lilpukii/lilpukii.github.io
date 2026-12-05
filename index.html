@@ -202,6 +202,22 @@
   <!-- Bildirim (ör. "kopyalandı") -->
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
+  <!-- Sağ altta "aşağı kaydır" butonu: 1. tık sözler, 2. tık hakkımda.
+       Hakkımda bölümünde gizlenir, yukarı çıkınca geri gelir (scrollbtn.js) -->
+  <button class="scroll-badge" id="scrollBadge" type="button" aria-label="Aşağı kaydır" data-magnetic hidden>
+    <svg class="sb-ring" viewBox="0 0 120 120" aria-hidden="true">
+      <circle class="sb-track" cx="60" cy="60" r="47"/>
+      <circle class="sb-progress" id="sbProgress" cx="60" cy="60" r="47" pathLength="100" transform="rotate(-90 60 60)"/>
+    </svg>
+    <svg class="sb-spin" id="sbSpin" viewBox="0 0 120 120" aria-hidden="true">
+      <defs><path id="sbPath" d="M60,60 m-36,0 a36,36 0 1,1 72,0 a36,36 0 1,1 -72,0"/></defs>
+      <text class="sb-text"><textPath href="#sbPath" textLength="224" lengthAdjust="spacing">aşağı kaydır · aşağı kaydır · </textPath></text>
+    </svg>
+    <span class="sb-core" aria-hidden="true">
+      <svg viewBox="0 0 24 24"><path d="M12 5v14"/><path d="m19 12-7 7-7-7"/></svg>
+    </span>
+  </button>
+
   <!-- ===== Tam ekran söz modu ===== -->
   <div class="fs" id="fs" role="dialog" aria-modal="true" aria-label="Tam ekran sözler" hidden>
     <div class="fs-bg" id="fsBg" aria-hidden="true"></div>
@@ -263,6 +279,7 @@
 
   <script src="config.js"></script>
   <script src="script.js"></script>
+  <script src="scrollbtn.js"></script>
   <script src="cursor.js"></script>
 </body>
 </html>

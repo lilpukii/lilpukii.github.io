@@ -1364,6 +1364,84 @@ html { scroll-snap-type: y proximity; }
   100% { opacity: 1; translate: 0 0; scale: 1; filter: none; }
 }
 
+/* ---------- Aşağı kaydır butonu (scrollbtn.js) ----------
+   Dönen yazı + kaydırma ilerleme halkası + ortada ok.
+   --sb-lift: dar ekranda çaların üstüne çıkma payı (JS) */
+.scroll-badge {
+  --size: 88px;
+  --sb-lift: 0px;
+  position: fixed;
+  right: var(--edge);
+  bottom: calc(var(--edge) + env(safe-area-inset-bottom));
+  z-index: 11;
+  width: var(--size); height: var(--size);
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--text);
+  cursor: pointer;
+  transform: translateY(calc(var(--sb-lift) * -1));
+  transition: opacity .45s var(--ease-out), transform .5s var(--ease-expo), scale .45s var(--ease-expo);
+}
+.scroll-badge[hidden] { display: none; }
+.scroll-badge.is-gone { opacity: 0; scale: .7; pointer-events: none; }
+.scroll-badge svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+
+.sb-track, .sb-progress { fill: none; stroke-width: 1.5; }
+.sb-track { stroke: rgba(255, 255, 255, .1); }
+.sb-progress {
+  stroke: var(--accent);
+  stroke-linecap: round;
+  stroke-dasharray: 100;
+  stroke-dashoffset: 100;
+  filter: drop-shadow(0 0 4px rgba(207, 211, 255, .55));
+}
+
+.sb-spin { animation: spin 16s linear infinite; }
+.sb-text {
+  fill: rgba(237, 237, 242, .72);
+  font: 600 11.5px/1 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  letter-spacing: .08em;
+  transition: fill .25s;
+}
+
+.sb-core {
+  position: absolute;
+  inset: 50%;
+  display: grid;
+  place-items: center;
+  width: 38px; height: 38px;
+  margin: -19px 0 0 -19px;
+  border-radius: 50%;
+  background: rgba(14, 15, 22, .55);
+  border: 1px solid var(--glass-border);
+  backdrop-filter: blur(var(--glass-blur));
+  -webkit-backdrop-filter: blur(var(--glass-blur));
+  transition: background-color .25s, transform .3s var(--ease-out);
+}
+.sb-core svg {
+  position: static;
+  width: 16px; height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  animation: sb-bob 2.2s var(--ease-out) infinite;
+}
+@keyframes sb-bob {
+  0%, 100% { translate: 0 -2px; }
+  50% { translate: 0 2px; }
+}
+.scroll-badge:hover .sb-core { background: var(--glass-hover); transform: scale(1.08); }
+.scroll-badge:hover .sb-text { fill: var(--text); }
+.scroll-badge:active .sb-core { transform: scale(.92); }
+.scroll-badge:focus-visible { box-shadow: none; }
+.scroll-badge:focus-visible .sb-core { box-shadow: var(--focus); }
+/* Giriş ekranında ve tam ekran sözlerde görünmesin */
+.is-intro .scroll-badge, .is-opening .scroll-badge { opacity: 0; pointer-events: none; }
+
 /* ---------- Mobil (~390px) ---------- */
 @media (max-width: 640px) {
   body { font-size: 14px; }
@@ -1393,6 +1471,9 @@ html { scroll-snap-type: y proximity; }
   .fs-esc { display: none; }
   .fs-controls { gap: 8px; }
   .player-bar .skip-btn { width: 28px; }
+  .scroll-badge { --size: 70px; }
+  .sb-text { font-size: 12.5px; }
+  .sb-core { width: 32px; height: 32px; margin: -16px 0 0 -16px; }
 }
 
 /* Küçük telefonlar (≤ 400px): çalardaki her şey tek satıra sığsın diye süre
@@ -1413,5 +1494,6 @@ html { scroll-snap-type: y proximity; }
   .is-intro .site { transform: none; filter: none; }
   .dock-glow { transition: opacity .2s; }
   .name.is-pop, .kl { animation: none; }
+  .sb-spin, .sb-core svg { animation: none; }
   .kl, .kc { transition: opacity .2s !important; transition-delay: 0s !important; }
 }
