@@ -953,6 +953,31 @@
        kazanç düğümünden geçirilir. (Sadece http/https'te: file:// ile
        açılırsa tarayıcı sesi keser, o durumda audio.volume kullanılır.) */
     let actx = null, gainNode = null;
+
+    // iPhone: Web Audio varsayılan olarak "ortam sesi" sayılır ve telefon
+    // sessiz moddayken (yan tuş) hiç ses çıkmaz. "playback" deyince müzik
+    // uygulaması gibi davranır, sessiz modda da çalar (Safari 16.4+).
+    try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch { /* yok say */ }
+
+    // Telefonlar sesi ancak parmak kalkınca (touchend / pointerup / click)
+    // "kullanıcı izni" sayar; dokunmatikte basış anı (pointerdown) sayılmaz.
+    // Girişte parmak hâlâ ekrandayken şarkı başlatılırsa tarayıcı reddeder.
+    // Bu yüzden: ses motoru çalışana ve bekleyen şarkı başlayana kadar her
+    // dokunuşta tekrar dene, sonra dinlemeyi bırak.
+    const UNLOCK_EVENTS = ['pointerup', 'touchend', 'click', 'keydown'];
+    let pendingPlay = false; // giriş bitti ama tarayıcı çalmaya izin vermedi
+    function unlockAudio() {
+      if (actx && actx.state !== 'running') actx.resume().catch(() => {});
+      if (pendingPlay && audio.paused && !missing) {
+        pendingPlay = false;
+        play();
+      }
+      if ((!actx || actx.state === 'running') && !pendingPlay) {
+        UNLOCK_EVENTS.forEach((ev) => removeEventListener(ev, unlockAudio, true));
+      }
+    }
+    UNLOCK_EVENTS.forEach((ev) => addEventListener(ev, unlockAudio, { capture: true, passive: true }));
+
     function ensureGain() {
       if (actx || !/^https?:/.test(location.protocol)) return;
       try {
@@ -1324,7 +1349,14 @@
     function play() {
       if (missing) return;
       const p = audio.play();
-      if (p && p.catch) p.catch(() => {});
+      if (p && p.catch) p.catch((err) => {
+        // İzin yoksa ilk dokunuşta tekrar denenecek (bkz. unlockAudio).
+        // Girişteki ön dinleme için değil, sadece site açıldıktan sonra.
+        if (err && err.name === 'NotAllowedError' && entered) {
+          pendingPlay = true;
+          UNLOCK_EVENTS.forEach((ev) => addEventListener(ev, unlockAudio, { capture: true, passive: true }));
+        }
+      });
     }
     function toggle() {
       if (missing) return;
@@ -1371,19 +1403,74 @@
       try { audio.currentTime = 0; } catch { /* yok say */ }
     }
 
-    /** Giriş tamamlandı (patlama anı): ilk şarkıyı normal hızda, config'teki
-     *  startAt saniyesinden (yoksa baştan) tam seste başlat */
+    /** Patlama sesi: Web Audio ile üretilir (ek dosya gerekmez).
+     *  Kısa bir gürültü çatırtısı + derinden düşen bir bas "bum". */
+    function boom() {
+      if (!actx || userMuted) return;
+      try {
+        if (actx.state !== 'running') actx.resume().catch(() => {});
+        const t = actx.currentTime;
+        const out = actx.createGain();
+        out.gain.value = 0.9 * userVol;
+        out.connect(actx.destination);
+
+        // Bas darbe: 140 Hz'den 35 Hz'e hızla düşer
+        const osc = actx.createOscillator();
+        const og = actx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(140, t);
+        osc.frequency.exponentialRampToValueAtTime(35, t + 0.6);
+        og.gain.setValueAtTime(0.0001, t);
+        og.gain.exponentialRampToValueAtTime(1, t + 0.01);
+        og.gain.exponentialRampToValueAtTime(0.0001, t + 0.9);
+        osc.connect(og).connect(out);
+        osc.start(t);
+        osc.stop(t + 1);
+
+        // Çatırtı: beyaz gürültü, alçak geçiren süzgeçle kapanarak söner
+        const len = Math.floor(actx.sampleRate * 0.8);
+        const buf = actx.createBuffer(1, len, actx.sampleRate);
+        const d = buf.getChannelData(0);
+        for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2);
+        const noise = actx.createBufferSource();
+        noise.buffer = buf;
+        const lp = actx.createBiquadFilter();
+        lp.type = 'lowpass';
+        lp.frequency.setValueAtTime(6000, t);
+        lp.frequency.exponentialRampToValueAtTime(200, t + 0.6);
+        const ng = actx.createGain();
+        ng.gain.setValueAtTime(0.7, t);
+        ng.gain.exponentialRampToValueAtTime(0.0001, t + 0.8);
+        noise.connect(lp).connect(ng).connect(out);
+        noise.start(t);
+      } catch { /* ses efekti olmasa da giriş çalışır */ }
+    }
+
+    /** Çalar arayüzünü "çalıyor" durumuna geçir; çalarken her karede
+     *  zaman, dalga ve sözler güncellenir */
+    function onPlaying() {
+      setPlayingUI(true);
+      Ticker.add('player', refresh);
+    }
+
+    /** Giriş tamamlandı (patlama anı): patlama sesiyle birlikte şarkı durmadan
+     *  normal hıza ve tam sese geçer, config'teki startAt saniyesine atlar */
     function start() {
       entered = true;
       previewing = false;
+      boom();
       setSlow(1);
       if (missing) return;
+      if (actx && actx.state !== 'running') actx.resume().catch(() => {});
       audio.muted = userMuted;
       setFade(1);
       const at = Math.max(0, Number(T.startAt) || 0);
       const seek = () => { try { audio.currentTime = at; } catch { /* yok say */ } };
       if (audio.readyState >= 1) seek();
       else audio.addEventListener('loadedmetadata', seek, { once: true });
+      // Şarkı girişten beri durmadan çalıyorsa 'play' olayı bir daha gelmez;
+      // çalar ve sözler burada elle başlatılır
+      if (!audio.paused) onPlaying();
       play();
       // Dalga formunu giriş animasyonu bittikten sonra çöz
       setTimeout(() => loadPeaks(cur), 1200);
@@ -1496,9 +1583,7 @@
 
       audio.addEventListener('play', () => {
         if (!entered) return; // girişteki ön dinleme çaları güncellemesin
-        setPlayingUI(true);
-        // Çalarken her karede zaman, dalga ve sözler güncellenir
-        Ticker.add('player', refresh);
+        onPlaying();
       });
       audio.addEventListener('pause', () => {
         if (!entered) return;
@@ -3385,7 +3470,7 @@
         const c = clamp((now - collapseAt) / COLLAPSE_MS, 0, 1);
         const far = Math.hypot(Math.max(hole.x, W - hole.x), Math.max(hole.y, H - hole.y)) * 1.05;
         r = collapseFrom + (far - collapseFrom) * c * c * c;
-        Player.previewLevel(1 - c, 0.45 - 0.2 * c); // her şey yutulurken müzik de içine çekilip söner, iyice yavaşlar
+        Player.previewLevel(1 - 0.5 * c, 0.45 - 0.2 * c); // her şey yutulurken müzik içine çekilir, yavaşlar ama susmaz
         if (c >= 1) goDark(now);
       } else if (phase === 'dark' && now - darkAt >= DARK_MS) {
         bang(now);
@@ -3430,8 +3515,7 @@
     let darkAt = 0;
     function goDark(now) {
       phase = 'dark';
-      darkAt = now;
-      Player.previewStop(); // kısa bir sessizlik…
+      darkAt = now; // müzik karanlıkta da ağır çekimde çalmaya devam eder
     }
 
     function bang(now) {

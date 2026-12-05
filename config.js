@@ -71,7 +71,7 @@ window.SITE_CONFIG = {
         title: "7PAЯADIS",
         artist: "DEHA INC.",
         lyricsFile: "assets/sozler1.lrc",
-        startAt: 6.1, // girişten sonra şarkı bu saniyeden başlar (ilk söz 6.32'de)
+        startAt: 4.95, // girişten sonra şarkı bu saniyeden başlar ("Ah, ya" 5.16'da)
       },
       {
         src: "assets/sarki2.mp3",
