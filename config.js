@@ -14,7 +14,6 @@ window.SITE_CONFIG = {
   bio: [
     "basit şeyleri güzel yapmayı severim",
     "gece yarısı kod, sabaha karşı müzik",
-    "deha abimdir",
     "1881 - 193∞",
     "minik kedilere bayılırım",
     "lol soloq gold, tek takıntım",
