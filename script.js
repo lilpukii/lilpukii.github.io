@@ -23,7 +23,30 @@
   const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
   // Sözlerde renkli gösterilen kelimeler (ekleriyle: sürtükler, kaltağım...)
   const HOT_WORD = /^(sürtü[kğ]|kalta[kğ])/;
-  const isHotWord = (w) => HOT_WORD.test(String(w).toLocaleLowerCase('tr').replace(/[^\p{L}]/gu, ''));
+  // "sen" / "ben" ve türeyenleri: seni, senden, sensiz, sen'leyken, benim, bana, sana...
+  // (ek listesi sabit: "sene", "Benji" gibi alakasız kelimeler renklenmesin)
+  const HOT_PRONOUN = /^((sen|ben)(i|im|in|de|den|le|ce|siz|ken|leyken|imle|inle)?|sana|bana)$/;
+  const normWord = (w) => String(w).toLocaleLowerCase('tr').replace(/[^\p{L}]/gu, '');
+  const isHotWord = (w) => { const n = normWord(w); return HOT_WORD.test(n) || HOT_PRONOUN.test(n); };
+  // Şarkıya özel renkli kelime/ifadeler (config'teki colorWords, ör. "runnin' it")
+  let hotPhrases = [];
+  const setHotPhrases = (list) => {
+    hotPhrases = (Array.isArray(list) ? list : [])
+      .map((p) => String(p).split(/\s+/).map(normWord).filter(Boolean))
+      .filter((p) => p.length)
+      .sort((a, b) => b.length - a.length); // uzun ifade önce
+  };
+  /** Bir satırdaki kelimelerin hangileri renkli: [true, false, ...] */
+  function hotFlags(texts) {
+    const norm = texts.map(normWord);
+    const flags = texts.map(isHotWord);
+    for (let i = 0; i < norm.length; i++) {
+      for (const p of hotPhrases) {
+        if (p.every((w, k) => norm[i + k] === w)) { p.forEach((_, k) => { flags[i + k] = true; }); break; }
+      }
+    }
+    return flags;
+  }
   // Soldan sağa gradyan: her şarkının config'teki wordColors'u (kapağın teması)
   let HOT_A = [122, 92, 255], HOT_B = [70, 120, 255];
   const hotAt = (k, a = 1) => {
@@ -44,6 +67,16 @@
     const r = document.documentElement.style;
     r.setProperty('--hot-grad', `linear-gradient(90deg, ${hotAt(0)}, ${hotAt(1)})`);
     r.setProperty('--hot-glow', hotAt(0.5, 0.45));
+
+    // Sitenin arka planı da bu şarkının tonuna bürünür: renkler sitenin koyu
+    // zeminiyle karıştırılır (yazılar okunur kalsın diye çok koyu)
+    if (!A) return; // şarkının rengi yoksa varsayılan lacivert kalır
+    const BG = [7, 7, 10];
+    const mix = (c, k) => `rgb(${BG.map((v, i) => Math.round(v + (c[i] - v) * k)).join(' ')})`;
+    document.body.style.setProperty('--tint-top', mix(HOT_A, 0.2));
+    document.body.style.setProperty('--tint-bottom', mix(HOT_B, 0.14));
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.content = mix(HOT_A, 0.12);
   }
   setHotColors();
 
@@ -1240,11 +1273,14 @@
     function makeLine(words, key, meta) {
       const el = document.createElement('p');
       el.className = 'kl' + (meta ? ' is-meta' : '');
+      // Şarkı adı satırı (meta) renklenmez
+      const flags = meta ? [] : hotFlags(words.map((w) => w.text));
       const kws = words.map((w, i) => {
         const chars = Array.from(w.text);
         const kw = document.createElement('span');
         kw.className = 'kw';
-        if (isHotWord(w.text)) kw.classList.add('is-hot');
+        const hot = !!flags[i];
+        if (hot) kw.classList.add('is-hot');
         // Harfler arası gecikme: kelimenin süresi harflere bölünür (18–90 ms)
         kw.style.setProperty('--step', `${Math.round(clamp(((w.d || 0.3) * 1000) / chars.length, 18, 90))}ms`);
         const size = document.createElement('span');
@@ -1252,7 +1288,6 @@
         size.textContent = w.text;
         const ink = document.createElement('span');
         ink.className = 'kw-ink';
-        const hot = isHotWord(w.text);
         chars.forEach((ch, j) => {
           const c = document.createElement('span');
           c.className = 'kc';
@@ -1318,6 +1353,7 @@
       cur = ((index % n) + n) % n;
       T = TRACKS[cur];
       setHotColors(T.wordColors);
+      setHotPhrases(T.colorWords);
       metaText = [T.title, T.artist].filter(Boolean).join(' — ');
 
       Ticker.remove('player');
@@ -1738,9 +1774,10 @@
         if (!ln.text) return;
         const el = document.createElement('p');
         el.className = 'np-line';
+        const flags = hotFlags(ln.words.map((w) => w.text));
         const words = ln.words.map((w, i) => {
           const s = document.createElement('span');
-          s.className = 'np-w' + (isHotWord(w.text) ? ' is-hot' : '');
+          s.className = 'np-w' + (flags[i] ? ' is-hot' : '');
           s.textContent = w.text;
           if (i) el.append(' ');
           el.append(s);
@@ -2185,6 +2222,7 @@
     function layoutText(str) {
       // İsimle aynı geniş yazı tipi, küçük harf (Türkçe kurallarıyla: I → ı)
       const words = str.toLocaleLowerCase('tr').split(/\s+/).filter(Boolean);
+      const flags = kind === 'line' ? hotFlags(words) : []; // şarkı adı renklenmez
       const narrow = W < 640;
       const maxW = W * (narrow ? 0.86 : 0.8);
       // Dikey telefonda yazı büyük kalır ve daha çok satıra bölünür (okunurluk için)
@@ -2237,7 +2275,7 @@
             // cx: her harfin sağ kenarı (kelime başına göre) → harf harf parlama için
             let acc = '';
             const cx = Array.from(m.text).map((ch) => octx.measureText(acc += ch).width);
-            out.push({ text: m.text, x, y, w: m.w, i: out.length, cx, hot: isHotWord(m.text) });
+            out.push({ text: m.text, x, y, w: m.w, i: out.length, cx, hot: !!flags[out.length] });
             x += m.w + space;
           }
         });

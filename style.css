@@ -39,12 +39,15 @@ html, body { height: 100%; }
    kabı oluşturmaz, sayfa yine pencereyle kayar. */
 html { overflow-x: clip; }
 
+/* Arka planın üst ve alt ışığı: çalan şarkının tonuna göre değişir
+   (script.js, config'teki wordColors'tan koyu bir ton üretir).
+   @property sayesinde şarkı değişince renkler yumuşakça geçer. */
+@property --tint-top { syntax: '<color>'; inherits: true; initial-value: #11121c; }
+@property --tint-bottom { syntax: '<color>'; inherits: true; initial-value: #0d0d16; }
 body {
   margin: 0;
-  background:
-    radial-gradient(120% 80% at 50% 0%, #11121c 0%, transparent 60%),
-    radial-gradient(90% 60% at 50% 110%, #0d0d16 0%, transparent 70%),
-    var(--bg);
+  background: var(--bg);
+  transition: --tint-top 1.6s var(--ease-out), --tint-bottom 1.6s var(--ease-out);
   color: var(--text);
   font-family: var(--font-body);
   font-size: 15px;
@@ -52,6 +55,19 @@ body {
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   overflow-x: clip;
+}
+
+/* Renkli ışık ekrana sabit bir katmanda: sayfa kaydırılınca her ekran
+   boyunda tekrar edip arada keskin çizgi oluşturmasın */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(120% 80% at 50% 0%, var(--tint-top) 0%, transparent 60%),
+    radial-gradient(90% 60% at 50% 110%, var(--tint-bottom) 0%, transparent 70%);
 }
 
 /* Sayfa kaydırma çubuğu: ince, şeffaf ray; cam gibi parlayan lila tutamaç.
@@ -761,7 +777,8 @@ html { scroll-snap-type: y proximity; }
 :root { --hot-grad: linear-gradient(90deg, rgb(122 92 255), rgb(70 120 255)); --hot-glow: rgb(96 106 255 / .45); }
 /* Söylenmeden önce diğer kelimeler gibi gri; söylendiği anda renklenir.
    Sözler bölümü: kelime yanınca gradyan */
-.np-line.is-now .np-w.is-hot.on {
+.np-line.is-now .np-w.is-hot.on,
+.np-line.is-past .np-w.is-hot { /* söylendikten sonra satır geçse de renkli kalır */
   background: var(--hot-grad);
   -webkit-background-clip: text;
   background-clip: text;
@@ -769,6 +786,7 @@ html { scroll-snap-type: y proximity; }
   text-shadow: none;
   filter: drop-shadow(0 0 12px var(--hot-glow));
 }
+.np-line.is-past .np-w.is-hot { filter: none; opacity: .8; } /* geçmiş satırlar gibi biraz soluk */
 /* Söz şeridi: harfler tek tek yandığı için her harfin kendi gradyan rengi var
    (--hc, script.js); harf yanarken o renge geçer */
 .kw.is-hot .kc {

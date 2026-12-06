@@ -60,6 +60,7 @@ window.SITE_CONFIG = {
     //   title / artist
     //   lyricsFile → senkron sözler (.lrc). Yoksa ya da sözsüzse satırı sil.
     //   wordColors → "sürtük/kaltak" söylenirken renklendiği gradyan: [soldaki renk, sağdaki renk]
+    //   colorWords → (isteğe bağlı) bu şarkıda ayrıca renklenecek kelime/ifadeler, ör. ["runnin' it"]
     //
     // .lrc formatı (README'de ayrıntılı):
     //   [dk:sn.ss]satır             → satır o anda başlar, kelimeler otomatik dağıtılır
@@ -74,6 +75,7 @@ window.SITE_CONFIG = {
         lyricsFile: "assets/sozler3.lrc",
         startAt: 25.9, // girişten sonra buradan başlar (beat kesilir, "Runnin' it" ~27.3'te)
         wordColors: ["#b4d97a", "#3fae6e"], // "sürtük/kaltak" söylenince: kapak gibi yeşil
+        colorWords: ["runnin' it", "runnin'"], // bu şarkıda bunlar da renklenir
       },
       {
         src: "assets/sarki2.mp3",
@@ -82,6 +84,7 @@ window.SITE_CONFIG = {
         artist: "DEHA INC.",
         lyricsFile: "assets/sozler2.lrc",
         wordColors: ["#7cc4ff", "#3d6fff"], // mavi tonları
+        colorWords: ["dert", "sert"],
       },
       {
         src: "assets/sarki1.mp3",
@@ -89,7 +92,7 @@ window.SITE_CONFIG = {
         title: "7PAЯADIS",
         artist: "DEHA INC.",
         lyricsFile: "assets/sozler1.lrc",
-        wordColors: ["#4a5ce0", "#7f46d0"], // koyu mavi → koyu mor
+        wordColors: ["#e0cf86", "#a8975a"], // kapağın sıcak haki tonu, biraz sarıya kaçan
       },
     ],
   },
