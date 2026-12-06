@@ -93,6 +93,7 @@ window.SITE_CONFIG = {
         artist: "DEHA INC.",
         lyricsFile: "assets/sozler1.lrc",
         wordColors: ["#e0cf86", "#a8975a"], // kapağın sıcak haki tonu, biraz sarıya kaçan
+        colorWords: ["bebek", "bebeğim", "aşkım", "yara bere", "dalavere", "paradis"],
       },
     ],
   },

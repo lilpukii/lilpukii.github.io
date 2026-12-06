@@ -77,7 +77,15 @@
     document.body.style.setProperty('--tint-bottom', mix(HOT_B, 0.14));
     const meta = document.querySelector('meta[name="theme-color"]');
     if (meta) meta.content = mix(HOT_A, 0.12);
+
+    // Dev isim de şarkının tonuna bürünür: sözlerdeki renklerin beyaza yakın, açık hali
+    const pale = (c) => c.map((v) => Math.round(v + (255 - v) * NAME_WHITE));
+    NAME_TINT.a = pale(HOT_A); NAME_TINT.b = pale(HOT_B);
+    r.setProperty('--name-a', `rgb(${NAME_TINT.a.join(' ')})`);
+    r.setProperty('--name-b', `rgb(${NAME_TINT.b.join(' ')})`);
   }
+  const NAME_WHITE = 0.55; // isim rengi ne kadar beyaza yakın (0 = sözlerle aynı, 1 = bembeyaz)
+  const NAME_TINT = { a: [255, 255, 255], b: [255, 255, 255] };
   setHotColors();
 
   const mqReduce = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -2690,8 +2698,9 @@
     let W = 0, H = 0;
     let strength = 0, target = 0, bass = 0, t = 0, skip = 0, handoff = 0;
     const mouse = { x: -1e5, y: -1e5, tx: -1e5, ty: -1e5 };
+    const tint = { a: NAME_TINT.a.map((v) => v / 255), b: NAME_TINT.b.map((v) => v / 255) }; // ekrandaki (geçişteki) renk
 
-    const VS = 'attribute vec2 p; varying vec2 v; void main(){ v = vec2(p.x * 0.5 + 0.5, 0.5 - p.y * 0.5); gl_Position = vec4(p, 0.0, 1.0); }';
+    const VS ='attribute vec2 p; varying vec2 v; void main(){ v = vec2(p.x * 0.5 + 0.5, 0.5 - p.y * 0.5); gl_Position = vec4(p, 0.0, 1.0); }';
     const FS = `precision highp float;
       varying vec2 v;
       uniform sampler2D tx;
@@ -2701,6 +2710,8 @@
       uniform float bass;   // müzikteki bas (0–1)
       uniform float strength; // mercek gücü 0–1
       uniform vec3 accent;
+      uniform vec3 tintA;   // şarkının tonu (soldan sağa gradyan)
+      uniform vec3 tintB;
       vec4 at(vec2 px) { return texture2D(tx, px / size); }
       void main() {
         vec2 px = v * size;
@@ -2728,7 +2739,7 @@
         vec3 n = normalize(vec3(-gx, -gy, 0.45));
         float sheen = 0.5 + 0.5 * sin(n.x * 2.4 + n.y * 3.1 + time * 0.5 + mouse.x / size.x * 1.5);
         vec3 tone = base.a > 0.001 ? base.rgb / base.a : vec3(1.0);
-        vec3 metal = tone * (0.86 + 0.2 * sheen) + pow(1.0 - n.z, 2.0) * 0.12 * (0.4 + f);
+        vec3 metal = tone * mix(tintA, tintB, smoothstep(0.15, 0.85, v.x)) * (0.86 + 0.2 * sheen) + pow(1.0 - n.z, 2.0) * 0.12 * (0.4 + f);
         vec3 rgb = vec3(ar, base.a, ab) * metal;
         rgb = mix(rgb, accent * a, clamp(f * (abs(ar - ab) * 2.5 + 0.08), 0.0, 0.6));
         gl_FragColor = vec4(rgb, a);
@@ -2760,7 +2771,7 @@
       gl.enableVertexAttribArray(loc);
       gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
 
-      for (const n of ['tx', 'size', 'mouse', 'time', 'bass', 'strength', 'accent']) uni[n] = gl.getUniformLocation(prog, n);
+      for (const n of ['tx', 'size', 'mouse', 'time', 'bass', 'strength', 'accent', 'tintA', 'tintB']) uni[n] = gl.getUniformLocation(prog, n);
 
       tex = gl.createTexture();
       gl.bindTexture(gl.TEXTURE_2D, tex);
@@ -2825,6 +2836,8 @@
       gl.uniform1f(uni.time, t);
       gl.uniform1f(uni.bass, pump);
       gl.uniform1f(uni.strength, str);
+      gl.uniform3fv(uni.tintA, tint.a);
+      gl.uniform3fv(uni.tintB, tint.b);
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     }
 
@@ -2857,8 +2870,17 @@
       const hd = now - handoff;
       const pulse = handoff && hd < 1600 ? 0.85 * Math.sin((hd / 1600) * Math.PI) : 0;
       const centre = pulse > strength;
+      // Şarkı değişince isim rengi yumuşakça yeni tona kayar (~1,5 sn)
+      let fading = false;
+      for (const k of ['a', 'b']) {
+        const to = NAME_TINT[k], cur = tint[k];
+        for (let i = 0; i < 3; i++) {
+          const d = to[i] / 255 - cur[i];
+          if (Math.abs(d) > 0.002) { cur[i] += d * Math.min(1, 0.045 * f); fading = true; } else cur[i] = to[i] / 255;
+        }
+      }
       // Hiçbir etki yokken yarı hızda çiz (yalnızca hafif yüzme kalır)
-      const idle = strength < 0.002 && target === 0 && pump < 0.002 && pulse === 0;
+      const idle = !fading && strength < 0.002 && target === 0 && pump < 0.002 && pulse === 0;
       if (idle && ++skip % 2 === 1) return;
       draw(centre ? W / 2 : mouse.x, centre ? H / 2 : mouse.y, Math.max(strength, pulse), pump);
     }
