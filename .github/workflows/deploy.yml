@@ -1,0 +1,54 @@
+# Siteyi yayınlar: bilgisayardaki yorumlu dosyalar repoda kalır,
+# sitede ise yorumları silinmiş ve sıkıştırılmış hali görünür.
+name: Siteyi yayınla
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Dosyaları kopyala
+        run: |
+          mkdir _site
+          cp -r index.html CNAME assets *.js *.css _site/
+
+      - name: Yorumları sil ve sıkıştır
+        run: |
+          for f in *.js; do
+            npx -y terser@5 "$f" --compress --mangle --comments false -o "_site/$f"
+          done
+          npx -y lightningcss-cli@1 --minify style.css -o _site/style.css
+          npx -y html-minifier-terser@7 --remove-comments index.html -o _site/index.html
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
