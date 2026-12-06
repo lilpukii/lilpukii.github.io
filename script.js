@@ -21,6 +21,31 @@
   const MUSIC = CFG.music || {};
   const $ = (sel) => document.querySelector(sel);
   const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+  // Sözlerde renkli gösterilen kelimeler (ekleriyle: sürtükler, kaltağım...)
+  const HOT_WORD = /^(sürtü[kğ]|kalta[kğ])/;
+  const isHotWord = (w) => HOT_WORD.test(String(w).toLocaleLowerCase('tr').replace(/[^\p{L}]/gu, ''));
+  // Soldan sağa gradyan: her şarkının config'teki wordColors'u (kapağın teması)
+  let HOT_A = [122, 92, 255], HOT_B = [70, 120, 255];
+  const hotAt = (k, a = 1) => {
+    const c = HOT_A.map((v, i) => Math.round(v + (HOT_B[i] - v) * clamp(k, 0, 1)));
+    return `rgba(${c.join(',')},${a})`;
+  };
+  let HOT_STEPS = []; // tam ekran noktaları için 8 basamak
+  const hexRgb = (h) => {
+    const m = /^#?([0-9a-f]{6})$/i.exec(String(h || '').trim());
+    return m ? [0, 2, 4].map((i) => parseInt(m[1].slice(i, i + 2), 16)) : null;
+  };
+  /** Şarkı değişince renkli kelimelerin gradyanını o şarkının renklerine ayarlar */
+  function setHotColors(colors) {
+    const [a, b] = Array.isArray(colors) ? colors : [];
+    const A = hexRgb(a), B = hexRgb(b) || A;
+    if (A) { HOT_A = A; HOT_B = B; }
+    HOT_STEPS = Array.from({ length: 8 }, (_, i) => hotAt(i / 7));
+    const r = document.documentElement.style;
+    r.setProperty('--hot-grad', `linear-gradient(90deg, ${hotAt(0)}, ${hotAt(1)})`);
+    r.setProperty('--hot-glow', hotAt(0.5, 0.45));
+  }
+  setHotColors();
 
   const mqReduce = window.matchMedia('(prefers-reduced-motion: reduce)');
   const mqCoarse = window.matchMedia('(pointer: coarse)');
@@ -1219,6 +1244,7 @@
         const chars = Array.from(w.text);
         const kw = document.createElement('span');
         kw.className = 'kw';
+        if (isHotWord(w.text)) kw.classList.add('is-hot');
         // Harfler arası gecikme: kelimenin süresi harflere bölünür (18–90 ms)
         kw.style.setProperty('--step', `${Math.round(clamp(((w.d || 0.3) * 1000) / chars.length, 18, 90))}ms`);
         const size = document.createElement('span');
@@ -1226,10 +1252,13 @@
         size.textContent = w.text;
         const ink = document.createElement('span');
         ink.className = 'kw-ink';
+        const hot = isHotWord(w.text);
         chars.forEach((ch, j) => {
           const c = document.createElement('span');
           c.className = 'kc';
           c.style.setProperty('--i', j);
+          // Renkli kelime: harf yanınca gradyanın kendi noktasındaki renge döner (CSS)
+          if (hot) c.style.setProperty('--hc', hotAt(chars.length > 1 ? j / (chars.length - 1) : 0));
           c.textContent = ch;
           ink.append(c);
         });
@@ -1288,6 +1317,7 @@
       const n = TRACKS.length;
       cur = ((index % n) + n) % n;
       T = TRACKS[cur];
+      setHotColors(T.wordColors);
       metaText = [T.title, T.artist].filter(Boolean).join(' — ');
 
       Ticker.remove('player');
@@ -1710,7 +1740,7 @@
         el.className = 'np-line';
         const words = ln.words.map((w, i) => {
           const s = document.createElement('span');
-          s.className = 'np-w';
+          s.className = 'np-w' + (isHotWord(w.text) ? ' is-hot' : '');
           s.textContent = w.text;
           if (i) el.append(' ');
           el.append(s);
@@ -2207,7 +2237,7 @@
             // cx: her harfin sağ kenarı (kelime başına göre) → harf harf parlama için
             let acc = '';
             const cx = Array.from(m.text).map((ch) => octx.measureText(acc += ch).width);
-            out.push({ text: m.text, x, y, w: m.w, i: out.length, cx });
+            out.push({ text: m.text, x, y, w: m.w, i: out.length, cx, hot: isHotWord(m.text) });
             x += m.w + space;
           }
         });
@@ -2253,7 +2283,8 @@
               const rx = x - w.x;
               let c = 0;
               while (c < w.cx.length - 1 && rx > w.cx[c]) c++;
-              pts.push({ x, y, w: w.i, c });
+              // hot: renkli kelimede noktanın gradyan basamağı (0–7), değilse -1
+              pts.push({ x, y, w: w.i, c, hot: w.hot ? Math.round(clamp(rx / w.w, 0, 1) * 7) : -1 });
             }
           }
         }
@@ -2285,7 +2316,7 @@
           };
           parts.push(p);
         }
-        p.tx = pts[i].x; p.ty = pts[i].y; p.w = pts[i].w; p.c = pts[i].c;
+        p.tx = pts[i].x; p.ty = pts[i].y; p.w = pts[i].w; p.c = pts[i].c; p.hot = pts[i].hot;
       }
       if (parts.length > pts.length) {
         const extra = parts.splice(pts.length);
@@ -2330,6 +2361,7 @@
 
         // Söylenen harfler parlak, söylenecekler soluk (soldan sağa, harf harf)
         const on = p.w < word || (p.w === word && p.c < lit);
+        p.on = kind === 'line' && on; // renkli kelimeler yalnız yanınca renklenir
         const target = kind === 'line' ? (on ? 1 : 0.2) : 0.6;
         p.b += (target - p.b) * Math.min(1, 0.2 * f);
         // Her noktanın kendi parlaklığı + hafif ışıldama → kumlu, canlı doku
@@ -2352,11 +2384,19 @@
       });
 
       const alpha = [0.12, 0.28, 0.6, 1];
-      for (let k = 0; k < 4; k++) {
-        ctx.globalAlpha = alpha[k];
-        for (const p of buckets[k]) {
-          const s = dot * p.s * (k === 3 ? 1.1 : 1), h = s / 2;
-          ctx.fillRect(p.x - h, p.y - h, s, s);
+      // Önce beyaz noktalar, sonra renkli kelimelerin (kaltak/sürtük) noktaları:
+      // her gradyan basamağı kendi renginde (-1 = beyaz)
+      const step = (p) => (p.on && p.hot >= 0 ? p.hot : -1);
+      const hasHot = parts.some((p) => step(p) >= 0);
+      for (let g = -1; g < (hasHot ? HOT_STEPS.length : 0); g++) {
+        ctx.fillStyle = g < 0 ? '#fff' : HOT_STEPS[g];
+        for (let k = 0; k < 4; k++) {
+          ctx.globalAlpha = alpha[k];
+          for (const p of buckets[k]) {
+            if (step(p) !== g) continue;
+            const s = dot * p.s * (k === 3 ? 1.1 : 1), h = s / 2;
+            ctx.fillRect(p.x - h, p.y - h, s, s);
+          }
         }
       }
 
@@ -2377,14 +2417,21 @@
       if (!layout) return;
       setNameFont(ctx, layout.size);
       ctx.textBaseline = 'middle';
-      const dim = 'rgba(255,255,255,0.3)';
       for (const w of layout.words) {
+        // Renkli kelime: soldan sağa gradyan
+        const grad = (a) => {
+          if (!w.hot) return `rgba(255,255,255,${a})`;
+          const g = ctx.createLinearGradient(w.x, 0, w.x + w.w, 0);
+          g.addColorStop(0, hotAt(0, a)); g.addColorStop(1, hotAt(1, a));
+          return g;
+        };
+        const full = grad(1), dim = 'rgba(255,255,255,0.3)'; // söylenmeden önce gri
         if (kind !== 'line') { ctx.fillStyle = 'rgba(255,255,255,0.7)'; ctx.fillText(w.text, w.x, w.y); continue; }
-        if (w.i !== word) { ctx.fillStyle = w.i < word ? '#fff' : dim; ctx.fillText(w.text, w.x, w.y); continue; }
-        // Şu anki kelime: yanan harfler beyaz, kalanı soluk
+        if (w.i !== word) { ctx.fillStyle = w.i < word ? full : dim; ctx.fillText(w.text, w.x, w.y); continue; }
+        // Şu anki kelime: yanan harfler parlak, kalanı soluk
         const chars = Array.from(w.text);
         chars.forEach((ch, j) => {
-          ctx.fillStyle = j < lit ? '#fff' : dim;
+          ctx.fillStyle = j < lit ? full : dim;
           ctx.fillText(ch, w.x + (j ? w.cx[j - 1] : 0), w.y);
         });
       }

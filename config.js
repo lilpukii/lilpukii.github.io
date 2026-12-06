@@ -59,6 +59,7 @@ window.SITE_CONFIG = {
     //   cover      → kare kapak görseli (yoksa boş kalır)
     //   title / artist
     //   lyricsFile → senkron sözler (.lrc). Yoksa ya da sözsüzse satırı sil.
+    //   wordColors → "sürtük/kaltak" söylenirken renklendiği gradyan: [soldaki renk, sağdaki renk]
     //
     // .lrc formatı (README'de ayrıntılı):
     //   [dk:sn.ss]satır             → satır o anda başlar, kelimeler otomatik dağıtılır
@@ -66,12 +67,13 @@ window.SITE_CONFIG = {
     //   [offset:+200]               → tüm sözleri ms cinsinden kaydır
     tracks: [
       {
-        src: "assets/sarki1.mp3",
-        cover: "assets/kapak1.jpg",
-        title: "7PAЯADIS",
+        src: "assets/sarki3.mp3",
+        cover: "assets/kapak3.jpg",
+        title: "RUNNIN",
         artist: "DEHA INC.",
-        lyricsFile: "assets/sozler1.lrc",
-        startAt: 4.95, // girişten sonra şarkı bu saniyeden başlar ("Ah, ya" 5.16'da)
+        lyricsFile: "assets/sozler3.lrc",
+        startAt: 25.9, // girişten sonra buradan başlar (beat kesilir, "Runnin' it" ~27.3'te)
+        wordColors: ["#b4d97a", "#3fae6e"], // "sürtük/kaltak" söylenince: kapak gibi yeşil
       },
       {
         src: "assets/sarki2.mp3",
@@ -79,6 +81,15 @@ window.SITE_CONFIG = {
         title: "(> ﹏ <\")",
         artist: "DEHA INC.",
         lyricsFile: "assets/sozler2.lrc",
+        wordColors: ["#7cc4ff", "#3d6fff"], // mavi tonları
+      },
+      {
+        src: "assets/sarki1.mp3",
+        cover: "assets/kapak1.jpg",
+        title: "7PAЯADIS",
+        artist: "DEHA INC.",
+        lyricsFile: "assets/sozler1.lrc",
+        wordColors: ["#4a5ce0", "#7f46d0"], // koyu mavi → koyu mor
       },
     ],
   },

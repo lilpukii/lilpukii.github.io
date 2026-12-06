@@ -755,6 +755,27 @@ html { scroll-snap-type: y proximity; }
 .np-line.is-now { color: rgba(255, 255, 255, .5); transform: scale(1.03); }
 .np-w { transition: color .25s var(--ease-out), text-shadow .4s; }
 .np-line.is-now .np-w.on { color: #fff; text-shadow: 0 0 24px rgba(255, 255, 255, .35); }
+/* Renkli kelimeler (kaltak/sürtük): sitenin lacivert arka planının açık tonu.
+   Renk değişecekse script.js'teki HOT_RGB de aynı yapılmalı. */
+/* Renkler her şarkıya göre değişir: config.js'teki wordColors (script.js ayarlar) */
+:root { --hot-grad: linear-gradient(90deg, rgb(122 92 255), rgb(70 120 255)); --hot-glow: rgb(96 106 255 / .45); }
+/* Söylenmeden önce diğer kelimeler gibi gri; söylendiği anda renklenir.
+   Sözler bölümü: kelime yanınca gradyan */
+.np-line.is-now .np-w.is-hot.on {
+  background: var(--hot-grad);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  text-shadow: none;
+  filter: drop-shadow(0 0 12px var(--hot-glow));
+}
+/* Söz şeridi: harfler tek tek yandığı için her harfin kendi gradyan rengi var
+   (--hc, script.js); harf yanarken o renge geçer */
+.kw.is-hot .kc {
+  transition-property: font-stretch, font-weight, opacity, translate, color, text-shadow;
+  transition-duration: .48s, .48s, .22s, .48s, .3s, .3s;
+}
+.kw.is-hot.on .kc { color: var(--hc); text-shadow: 0 0 16px var(--hot-glow); }
 .np-empty { color: var(--faint); font-size: 15px; }
 
 /* Kaydırdıkça sırayla belirme: --k öğenin sırası */
