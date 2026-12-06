@@ -2286,37 +2286,40 @@
 
     /** Yazıyı ekran dışına çizip piksellerinden parçacık hedefleri çıkarır */
     function sample(L) {
-      octx.clearRect(0, 0, W, H);
       setNameFont(octx, L.size);
       octx.textBaseline = 'middle';
       octx.fillStyle = '#fff';
-      for (const w of L.words) octx.fillText(w.text, w.x, w.y);
 
       const pad = L.size * 0.1;
       const half = L.size * 0.75;
-      const x0 = Math.max(0, Math.floor(Math.min(...L.words.map((w) => w.x)) - pad));
-      const x1 = Math.min(W, Math.ceil(Math.max(...L.words.map((w) => w.x + w.w)) + pad));
-      const y0 = Math.max(0, Math.floor(Math.min(...L.words.map((w) => w.y)) - half));
-      const y1 = Math.min(H, Math.ceil(Math.max(...L.words.map((w) => w.y)) + half));
-      if (x1 <= x0 || y1 <= y0) return [];
-      const img = octx.getImageData(x0, y0, x1 - x0, y1 - y0);
-      const iw = x1 - x0;
+      // Her kelime ayrı çizilip ayrı okunur: kutular üst üste binse bile
+      // (çok satırlı sözde) bir kelimenin noktaları komşu kelimeye karışmaz.
+      const boxes = L.words.map((w) => {
+        const x0 = Math.max(0, Math.floor(w.x - pad)), x1 = Math.min(W, Math.ceil(w.x + w.w + pad));
+        const y0 = Math.max(0, Math.floor(w.y - half)), y1 = Math.min(H, Math.ceil(w.y + half));
+        if (x1 <= x0 || y1 <= y0) return null;
+        octx.clearRect(x0, y0, x1 - x0, y1 - y0);
+        octx.fillText(w.text, w.x, w.y);
+        const img = octx.getImageData(x0, y0, x1 - x0, y1 - y0);
+        octx.clearRect(x0, y0, x1 - x0, y1 - y0);
+        return { x0, y0, iw: x1 - x0, ih: y1 - y0, data: img.data };
+      });
 
       // Izgara değil, her hücrede rastgele bir nokta: kare desen yerine kumlu, parıltılı doku.
       // Parçacık sınırı aşılırsa hücreler büyür.
-      const ih = y1 - y0;
       let gap = clamp(L.size / 48, 2, 5);
       let pts;
       do {
         pts = [];
         for (const w of L.words) {
-          const wx0 = Math.max(x0, w.x - pad), wx1 = Math.min(x1, w.x + w.w + pad);
-          const wy0 = Math.max(y0, w.y - half), wy1 = Math.min(y1, w.y + half);
-          for (let gy = wy0; gy < wy1; gy += gap) {
-            for (let gx = wx0; gx < wx1; gx += gap) {
+          const B = boxes[w.i];
+          if (!B) continue;
+          const { x0, y0, iw, ih, data } = B;
+          for (let gy = y0; gy < y0 + ih; gy += gap) {
+            for (let gx = x0; gx < x0 + iw; gx += gap) {
               const x = gx + Math.random() * gap, y = gy + Math.random() * gap;
               const ix = (x - x0) | 0, iy = (y - y0) | 0;
-              if (ix >= iw || iy >= ih || img.data[(iy * iw + ix) * 4 + 3] < 140) continue;
+              if (ix >= iw || iy >= ih || data[(iy * iw + ix) * 4 + 3] < 140) continue;
               // Noktanın hangi harfe düştüğü (harf harf parlama için)
               const rx = x - w.x;
               let c = 0;
