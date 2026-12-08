@@ -1684,7 +1684,10 @@
       initVolume();
       initWave();
       initMediaSession();
-      loadTrack(0, false);
+      // Başlangıç şarkısı saate göre: her switchMinutes dakikada bir sıradakine geçer.
+      // Date.now() her ülkede aynı anı verdiği için aynı aralıkta giren herkes aynı şarkıyı duyar.
+      const slotMs = Math.max(1, Number(MUSIC.switchMinutes) || 10) * 60000;
+      loadTrack(Math.floor(Date.now() / slotMs), false);
     }
 
     return {

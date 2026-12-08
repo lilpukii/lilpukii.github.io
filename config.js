@@ -65,6 +65,10 @@ window.SITE_CONFIG = {
     //   [dk:sn.ss]satır             → satır o anda başlar, kelimeler otomatik dağıtılır
     //   [dk:sn.ss]<dk:sn.ss>kelime  → kelime kelime zamanlama
     //   [offset:+200]               → tüm sözleri ms cinsinden kaydır
+    //
+    // switchMinutes → siteye girince çalan şarkı kaç dakikada bir sıradakine geçsin.
+    //   Aynı aralıkta giren herkes aynı şarkıyı duyar (1. → 2. → 3. → 1. ...).
+    switchMinutes: 2,
     tracks: [
       {
         src: "assets/sarki3.mp3",
