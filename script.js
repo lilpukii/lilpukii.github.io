@@ -709,12 +709,34 @@
     const title = CFG.pageTitle || CFG.name || 'bio';
     document.title = title;
     if (CFG.favicon) $('#favicon').href = CFG.favicon;
-    // Başka sekmeye geçince "come back", geri dönünce asıl isim
-    if (CFG.awayTitle) {
-      document.addEventListener('visibilitychange', () => {
-        document.title = document.hidden ? CFG.awayTitle : title;
-      });
-    }
+    // Sitedeyken isim sekmede harf harf yazılıp silinir;
+    // başka sekmeye geçince "come back", geri dönünce animasyon baştan
+    const chars = Array.from(title);
+    let n = 0, dir = 1, timer = 0;
+    const tick = () => {
+      if (document.hidden) return;
+      n += dir;
+      let delay = dir > 0 ? 220 : 110;
+      if (n >= chars.length) { n = chars.length; dir = -1; delay = 2500; }
+      else if (n <= 0) { n = 0; dir = 1; delay = 500; }
+      // Boş başlıkta tarayıcı adresi gösterir, o yüzden en az bir karakter
+      document.title = n ? chars.slice(0, n).join('') : '​';
+      timer = setTimeout(tick, delay);
+    };
+    const startTitle = () => {
+      clearTimeout(timer);
+      document.title = title;
+      if (reduced || chars.length < 2) return;
+      n = chars.length; dir = -1;
+      timer = setTimeout(tick, 2500);
+    };
+    startTitle();
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) {
+        clearTimeout(timer);
+        document.title = CFG.awayTitle || title;
+      } else startTitle();
+    });
     $('#name').textContent = CFG.name || '';
   }
 
